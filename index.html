@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Informasi Manajemen TPQ Nurul Hikmah</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    :root {
+      --tpq-primary: #146c43;
+      --tpq-accent: #198754;
+      --tpq-soft: #e9f5ef;
+      --tpq-bg: #f3f6f4;
+    }
+    body {
+      background-color: var(--tpq-bg);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #1f2937;
+    }
+    .app-container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    .header-kop {
+      background: #ffffff;
+      border-bottom: 3px solid var(--tpq-accent);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .logo-lembaga {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+    }
+    .card {
+      border-radius: 14px;
+    }
+    .nav-pills .nav-link {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #495057;
+      border-radius: 10px;
+      padding: 7px 10px;
+    }
+    .nav-pills .nav-link.active {
+      background-color: var(--tpq-primary);
+      color: #fff;
+    }
+    .stat-card {
+      border-radius: 12px;
+      background: #fff;
+      padding: 12px;
+      border: 1px solid #e6ece8;
+    }
+    .card-santri {
+      border: 2px solid var(--tpq-accent);
+      border-radius: 12px;
+      background: #ffffff;
+      padding: 14px;
+      text-align: center;
+      max-width: 310px;
+      margin: 0 auto;
+    }
+    .logo-kartu {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+    }
+    .table-sm th, .table-sm td {
+      vertical-align: middle;
+      font-size: 0.78rem;
+    }
+    .badge-status {
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #printKartuArea, #printKartuArea * { visibility: visible; }
+      #printKartuArea {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 85.6mm;
+        height: 54mm;
+        border: 1px solid #000;
+        padding: 8px;
+        margin: 0;
+        background: #fff;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="p-2 p-sm-3">
+
+<div class="app-container">
+  <!-- Peringatan Konfigurasi API (otomatis hilang jika API_URL sudah diisi) -->
+  <div id="apiWarning" class="alert alert-warning small d-none no-print mb-2">
+    <strong>Konfigurasi API belum diisi:</strong> Buka file <code>index.html</code> dan isi variabel <code>API_URL</code> dengan URL <code>/exec</code> dari Google Apps Script Anda.
+  </div>
+
+  <!-- Notifikasi Toast -->
+  <div id="toastAlert" class="alert d-none shadow-sm small py-2 px-3 no-print position-sticky top-0" style="z-index: 1055;" role="alert"></div>
+
+  <!-- HEADER KOP LEMBAGA -->
+  <div class="header-kop shadow-sm mb-3 no-print">
+    <div class="d-flex align-items-center justify-content-between gap-2">
+      <img id="imgLogoYayasan" src="" alt="Logo Yayasan" class="logo-lembaga d-none">
+      <div id="fallbackLogoKiri" class="logo-lembaga rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center fw-bold">
+        <i class="bi bi-building"></i>
+      </div>
+
+      <div class="text-center flex-grow-1">
+        <div class="text-muted fw-semibold" style="font-size: 0.67rem; letter-spacing: 0.4px; line-height: 1.2;">
+          YAYASAN NURUL HIKMAH AL-ANSORI
+        </div>
+        <h6 class="text-success fw-bold mb-0" style="font-size: 1.05rem; line-height: 1.3;">
+          TPQ NURUL HIKMAH
+        </h6>
+        <div class="text-secondary" style="font-size: 0.72rem;">
+          Sistem Informasi Manajemen & Akademik
+        </div>
+      </div>
+
+      <img id="imgLogoTpq" src="" alt="Logo TPQ" class="logo-lembaga d-none">
+      <div id="fallbackLogoKanan" class="logo-lembaga rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center fw-bold">
+        <i class="bi bi-book"></i>
+      </div>
+    </div>
+
+    <div id="userBar" class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top d-none">
+      <span id="userBadge" class="small fw-semibold text-success"></span>
+      <button onclick="logout()" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.76rem;">
+        <i class="bi bi-box-arrow-right"></i> Keluar
+      </button>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- 1. HALAMAN LOGIN MULTI-AKSES                                        -->
+  <!-- =================================================================== -->
+  <div id="loginSection" class="card p-4 shadow-sm border-0 no-print">
+    <h6 class="fw-bold mb-3 text-center">Silakan Masuk ke Sistem</h6>
+    <div class="mb-3">
+      <label class="form-label small fw-semibold">Masuk Sebagai</label>
+      <select id="roleSelect" class="form-select" onchange="toggleLoginFields()">
+        <option value="wali">Wali Santri</option>
+        <option value="guru">Ustadz / Pengajar</option>
+        <option value="admin">Admin TPQ</option>
+      </select>
+    </div>
+
+    <div id="waField" class="mb-3">
+      <label class="form-label small fw-semibold">Nomor WhatsApp Terdaftar</label>
+      <input type="tel" id="waInput" class="form-control" placeholder="Contoh: 08xxxxxxxxxx">
+      <div class="form-text small">Format 08xxx atau 628xxx keduanya dapat digunakan.</div>
+    </div>
+
+    <div id="guruIdField" class="mb-3 d-none">
+      <label class="form-label small fw-semibold">ID Guru / Ustadz</label>
+      <input type="text" id="userIdInput" class="form-control" placeholder="Contoh: GR-01">
+    </div>
+
+    <div id="pinField" class="mb-3 d-none">
+      <label id="pinLabel" class="form-label small fw-semibold">PIN Login</label>
+      <input type="password" id="passInput" class="form-control" placeholder="Masukkan PIN">
+    </div>
+
+    <button id="btnLogin" onclick="prosesLogin()" class="btn btn-success w-100 fw-semibold">
+      <i class="bi bi-box-arrow-in-right"></i> Masuk
+    </button>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- 2. DASBOR WALI SANTRI                                               -->
+  <!-- =================================================================== -->
+  <div id="waliDashboard" class="d-none no-print">
+    <div id="multiSantriBox" class="mb-2 d-none">
+      <label class="form-label small fw-bold text-muted mb-1">Pilih Putra/Putri:</label>
+      <select id="selectAnakWali" class="form-select form-select-sm" onchange="gantiAnakWali()"></select>
+    </div>
+
+    <div class="card p-3 mb-3 shadow-sm border-0 text-white" style="background: linear-gradient(135deg, #146c43, #198754);">
+      <h5 id="waliNamaSantri" class="mb-1 fw-bold">-</h5>
+      <div class="d-flex justify-content-between small opacity-75">
+        <span id="waliKelasSantri">Kelas: -</span>
+        <span id="waliIdSantri">ID: -</span>
+      </div>
+    </div>
+
+    <div class="row g-2 mb-3">
+      <div class="col-6">
+        <div class="stat-card h-100 shadow-sm">
+          <small class="text-muted">Tagihan Bulan Ini</small>
+          <h6 id="sppBulanIni" class="fw-bold text-primary mb-0 mt-1">Rp 0</h6>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="stat-card h-100 shadow-sm">
+          <small class="text-muted">Total Tunggakan</small>
+          <h6 id="totalTunggakan" class="fw-bold text-danger mb-0 mt-1">Rp 0</h6>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-3 shadow-sm border-0 mb-3">
+      <h6 class="fw-bold mb-2"><i class="bi bi-calendar-check text-success"></i> Riwayat Kehadiran Terbaru</h6>
+      <ul id="listAbsenWali" class="list-group list-group-flush small">
+        <li class="list-group-item text-muted">Memuat data...</li>
+      </ul>
+    </div>
+
+    <div class="card p-3 shadow-sm border-0 mb-3">
+      <h6 class="fw-bold mb-2"><i class="bi bi-receipt text-primary"></i> Riwayat Tagihan SPP</h6>
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Bulan</th>
+              <th>Tagihan</th>
+              <th>Sisa</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tabelSppWali">
+            <tr><td colspan="4" class="text-center text-muted">Memuat...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- 3. DASBOR ADMIN TPQ                                                 -->
+  <!-- =================================================================== -->
+  <div id="adminDashboard" class="d-none no-print">
+    <ul class="nav nav-pills nav-fill bg-white p-1 rounded-3 shadow-sm mb-3 gap-1">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabAdminSantri" onclick="muatDaftarSantriAdmin()">Santri</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAdminSpp" onclick="muatDaftarSppAdmin()">SPP</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAdminGuru" onclick="muatDaftarGuruAdmin(); muatRekapHonor();">Guru & Honor</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAdminAbsen" onclick="muatRekapAbsenAdmin()">Rekap Absen</button></li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- TAB SANTRI -->
+      <div class="tab-pane fade show active" id="tabAdminSantri">
+        <div class="card p-3 shadow-sm border-0 mb-3">
+          <h6 class="fw-bold text-success mb-2" id="formSantriTitle">Tambah Santri Baru</h6>
+          <input type="hidden" id="editSantriId">
+          <input type="text" id="inNama" class="form-control form-control-sm mb-2" placeholder="Nama Lengkap Santri">
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <select id="inKelas" class="form-select form-select-sm">
+                <option value="Bilqolam 1">Bilqolam Jilid 1</option>
+                <option value="Bilqolam 2">Bilqolam Jilid 2</option>
+                <option value="Bilqolam 3">Bilqolam Jilid 3</option>
+                <option value="Bilqolam 4">Bilqolam Jilid 4</option>
+                <option value="Juz Amma">Kelas Juz Amma</option>
+                <option value="Al-Qur'an">Kelas Al-Qur'an</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <select id="inStatus" class="form-select form-select-sm">
+                <option value="Aktif">Aktif</option>
+                <option value="Nonaktif">Nonaktif</option>
+              </select>
+            </div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6"><input type="tel" id="inWa" class="form-control form-control-sm" placeholder="No. WA Wali (08xxx)"></div>
+            <div class="col-6"><input type="number" id="inSpp" class="form-control form-control-sm" placeholder="Tarif SPP (Rp)"></div>
+          </div>
+          <div class="d-flex gap-2">
+            <button id="btnSimpanSantri" onclick="simpanSantri()" class="btn btn-success btn-sm flex-grow-1">Simpan & Buat Kartu QR</button>
+            <button id="btnBatalEditSantri" onclick="resetFormSantri()" class="btn btn-outline-secondary btn-sm d-none">Batal</button>
+          </div>
+        </div>
+
+        <div class="card p-3 shadow-sm border-0 mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+            <h6 class="fw-bold mb-0">Daftar Santri</h6>
+            <input type="text" id="cariSantri" class="form-control form-control-sm w-50" placeholder="Cari nama/kelas..." oninput="renderTabelSantri()">
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover table-bordered mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Nama / ID</th>
+                  <th>Kelas</th>
+                  <th>Status</th>
+                  <th class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tabelSantriAdmin">
+                <tr><td colspan="4" class="text-center text-muted">Memuat data santri...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB SPP -->
+      <div class="tab-pane fade" id="tabAdminSpp">
+        <div class="card p-3 shadow-sm border-0 mb-3">
+          <h6 class="fw-bold text-success mb-2">Terbitkan Tagihan SPP Bulanan</h6>
+          <div class="input-group input-group-sm mb-2">
+            <input type="month" id="bulanTagihanGen" class="form-control">
+            <button id="btnGenSpp" onclick="terbitkanTagihanSpp()" class="btn btn-primary">Terbitkan</button>
+          </div>
+          <small class="text-muted">Otomatis melewati santri yang sudah memiliki tagihan pada bulan tersebut.</small>
+        </div>
+
+        <div class="card p-3 shadow-sm border-0 mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+            <h6 class="fw-bold mb-0">Daftar Tagihan SPP</h6>
+            <div class="input-group input-group-sm" style="max-width: 210px;">
+              <input type="month" id="filterBulanSpp" class="form-control">
+              <button onclick="muatDaftarSppAdmin()" class="btn btn-outline-success">Muat</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Santri</th>
+                  <th>Sisa</th>
+                  <th>Status</th>
+                  <th class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tabelSppAdmin">
+                <tr><td colspan="4" class="text-center text-muted">Pilih bulan lalu klik Muat</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB GURU & HONOR -->
+      <div class="tab-pane fade" id="tabAdminGuru">
+        <div class="card p-3 shadow-sm border-0 mb-3">
+          <h6 class="fw-bold text-success mb-2">Tambah Ustadz / Pengajar</h6>
+          <div class="row g-2 mb-2">
+            <div class="col-4"><input type="text" id="inGuruId" class="form-control form-control-sm" placeholder="ID (GR-01)"></div>
+            <div class="col-8"><input type="text" id="inGuruNama" class="form-control form-control-sm" placeholder="Nama Lengkap"></div>
+            <div class="col-4"><input type="password" id="inGuruPin" class="form-control form-control-sm" placeholder="PIN Login"></div>
+            <div class="col-4"><input type="number" id="inGuruTarif" class="form-control form-control-sm" placeholder="Tarif/Hadir"></div>
+            <div class="col-4"><input type="text" id="inGuruJabatan" class="form-control form-control-sm" placeholder="Jabatan"></div>
+          </div>
+          <button id="btnTambahGuru" onclick="simpanGuru()" class="btn btn-success btn-sm w-100">Simpan Data Guru</button>
+        </div>
+
+        <div class="card p-3 shadow-sm border-0 mb-3">
+          <h6 class="fw-bold text-success mb-2">Rekap Kehadiran & Honor Guru</h6>
+          <div class="input-group input-group-sm mb-2">
+            <input type="month" id="filterBulanHonor" class="form-control">
+            <button onclick="muatRekapHonor()" class="btn btn-outline-success">Hitung Honor</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Nama</th>
+                  <th>Hadir</th>
+                  <th>Tarif</th>
+                  <th>Total Honor</th>
+                </tr>
+              </thead>
+              <tbody id="tabelHonorGuru">
+                <tr><td colspan="4" class="text-center text-muted">Pilih bulan lalu klik Hitung Honor</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB REKAP ABSENSI SANTRI -->
+      <div class="tab-pane fade" id="tabAdminAbsen">
+        <div class="card p-3 shadow-sm border-0 mb-3">
+          <h6 class="fw-bold text-success mb-2">Rekap Absensi Santri Bulanan</h6>
+          <div class="row g-2 mb-2">
+            <div class="col-5"><input type="month" id="filterBulanAbsen" class="form-control form-control-sm"></div>
+            <div class="col-4">
+              <select id="filterKelasAbsen" class="form-select form-select-sm">
+                <option value="Semua">Semua Kelas</option>
+                <option value="Bilqolam 1">Bilqolam 1</option>
+                <option value="Bilqolam 2">Bilqolam 2</option>
+                <option value="Bilqolam 3">Bilqolam 3</option>
+                <option value="Bilqolam 4">Bilqolam 4</option>
+                <option value="Juz Amma">Juz Amma</option>
+                <option value="Al-Qur'an">Al-Qur'an</option>
+              </select>
+            </div>
+            <div class="col-3"><button onclick="muatRekapAbsenAdmin()" class="btn btn-outline-success btn-sm w-100">Tampil</button></div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Nama (Kelas)</th>
+                  <th class="text-center">H</th>
+                  <th class="text-center">I</th>
+                  <th class="text-center">S</th>
+                  <th class="text-center">A</th>
+                </tr>
+              </thead>
+              <tbody id="tabelRekapAbsen">
+                <tr><td colspan="5" class="text-center text-muted">Pilih bulan lalu klik Tampil</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- 4. DASBOR GURU / USTADZ                                             -->
+  <!-- =================================================================== -->
+  <div id="guruDashboard" class="d-none no-print">
+    <div class="alert alert-success py-2 px-3 small fw-semibold mb-3" id="guruWelcome">Selamat Datang</div>
+
+    <ul class="nav nav-pills nav-fill bg-white p-1 rounded-3 shadow-sm mb-3 gap-1">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabGuruAbsen">Absensi</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabGuruRapor" onclick="muatDropdownSantri()">Nilai & Rapor PDF</button></li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- TAB ABSEN GURU & SANTRI -->
+      <div class="tab-pane fade show active" id="tabGuruAbsen">
+        <div class="card p-3 shadow-sm border-0 mb-3">
+          <h6 class="fw-bold text-primary mb-2">Absensi Pengajar</h6>
+          <div class="d-flex gap-2">
+            <button id="btnAbsenMasuk" onclick="absenGuru('Masuk')" class="btn btn-primary btn-sm w-50">Absen Masuk</button>
+            <button id="btnAbsenPulang" onclick="absenGuru('Pulang')" class="btn btn-outline-primary btn-sm w-50">Absen Pulang</button>
+          </div>
+        </div>
+
+        <div class="card p-3 shadow-sm border-0 mb-3 text-center">
+          <h6 class="fw-bold text-success mb-2">Scan QR Code Absensi Santri</h6>
+          <div id="reader" style="width: 100%; border-radius: 8px; overflow: hidden;"></div>
+          <div id="scanResult" class="alert alert-info mt-2 mb-0 small d-none"></div>
+        </div>
+
+        <div class="card p-3 shadow-sm border-0 mb-3">
+          <h6 class="fw-bold text-success mb-2">Absensi Manual Santri</h6>
+          <select id="manualSantriSelect" class="form-select form-select-sm mb-2">
+            <option value="">-- Memuat daftar santri --</option>
+          </select>
+          <div class="d-flex gap-2">
+            <select id="manualStatusSelect" class="form-select form-select-sm">
+              <option value="Hadir">Hadir</option>
+              <option value="Izin">Izin</option>
+              <option value="Sakit">Sakit</option>
+              <option value="Alpa">Alpa</option>
+            </select>
+            <button id="btnAbsenManual" onclick="simpanAbsenManual()" class="btn btn-success btn-sm px-4">Simpan</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB RAPOR & SERTIFIKAT -->
+      <div class="tab-pane fade" id="tabGuruRapor">
+        <div class="card p-3 shadow-sm border-0 mb-3">
+          <h6 class="fw-bold text-success mb-2">Input Nilai & Cetak Rapor / Sertifikat PDF</h6>
+          <label class="form-label small fw-semibold mb-1">Pilih Santri</label>
+          <select id="valSantriSelect" class="form-select form-select-sm mb-2" onchange="isiOtomatisSantriRapor()">
+            <option value="">-- Pilih Santri --</option>
+          </select>
+          <div class="row g-2 mb-2">
+            <div class="col-6"><input type="text" id="valIdSantri" class="form-control form-control-sm" placeholder="ID Santri" readonly></div>
+            <div class="col-6"><input type="text" id="valKelas" class="form-control form-control-sm" placeholder="Kelas" readonly></div>
+          </div>
+          <input type="hidden" id="valNamaSantri">
+
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <select id="valSemester" class="form-select form-select-sm">
+                <option value="Ganjil">Semester Ganjil</option>
+                <option value="Genap">Semester Genap</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <input type="text" id="valTahunAjaran" class="form-control form-control-sm" placeholder="Tahun Ajaran">
+            </div>
+          </div>
+
+          <div class="row g-2 mb-2">
+            <div class="col-4"><input type="number" min="0" max="100" id="nFashohah" class="form-control form-control-sm" placeholder="Fashohah"></div>
+            <div class="col-4"><input type="number" min="0" max="100" id="nTajwid" class="form-control form-control-sm" placeholder="Tajwid"></div>
+            <div class="col-4"><input type="number" min="0" max="100" id="nKelancaran" class="form-control form-control-sm" placeholder="Kelancaran"></div>
+            <div class="col-6"><input type="number" min="0" max="100" id="nHafalan" class="form-control form-control-sm" placeholder="Hafalan Surat"></div>
+            <div class="col-6"><input type="number" min="0" max="100" id="nAdab" class="form-control form-control-sm" placeholder="Adab / Akhlak"></div>
+          </div>
+
+          <select id="valStatusLulus" class="form-select form-select-sm mb-2">
+            <option value="Naik Jilid / Lulus">Lulus / Naik Jilid (Cetak Rapor & Sertifikat)</option>
+            <option value="Mengulang">Mengulang (Hanya Cetak Rapor)</option>
+          </select>
+          <textarea id="valCatatan" class="form-control form-control-sm mb-2" rows="2" placeholder="Catatan perkembangan santri..."></textarea>
+
+          <button id="btnCetakRapor" onclick="prosesCetakRapor()" class="btn btn-success btn-sm w-100 fw-semibold">
+            <i class="bi bi-file-earmark-pdf"></i> Simpan Nilai & Generate PDF
+          </button>
+          <div id="hasilDokumenPdf" class="mt-3 d-none alert alert-success small mb-0"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL KARTU SANTRI QR (CETAK / CETAK ULANG) -->
+<div class="modal fade" id="modalKartuQr" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-body text-center">
+        <div id="printKartuArea" class="card-santri">
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <img id="kartuLogoYayasan" src="" alt="Logo Yayasan" class="logo-kartu d-none">
+            <div class="text-center flex-grow-1">
+              <div class="text-muted" style="font-size: 0.52rem; line-height: 1.1;">YAYASAN NURUL HIKMAH AL-ANSORI</div>
+              <div class="fw-bold text-success" style="font-size: 0.7rem; line-height: 1.2;">KARTU SANTRI TPQ NURUL HIKMAH</div>
+            </div>
+            <img id="kartuLogoTpq" src="" alt="Logo TPQ" class="logo-kartu d-none">
+          </div>
+          <hr class="my-1">
+          <img id="imgQrModal" src="" alt="QR Code" class="my-1" style="width: 120px; height: 120px;">
+          <h6 id="kartuNamaModal" class="fw-bold mb-0"></h6>
+          <small id="kartuKelasModal" class="text-muted d-block"></small>
+          <span id="kartuIdModal" class="badge bg-dark mt-1"></span>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between py-2 no-print">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
+        <button type="button" class="btn btn-sm btn-success" onclick="window.print()"><i class="bi bi-printer"></i> Cetak Kartu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL BAYAR SPP -->
+<div class="modal fade" id="modalBayarSpp" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold">Catat Pembayaran SPP</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body small">
+        <div id="bayarInfo" class="mb-2 fw-semibold"></div>
+        <input type="hidden" id="bayarBulan">
+        <input type="hidden" id="bayarIdSantri">
+        <label class="form-label mb-1">Nominal Bayar (Rp)</label>
+        <input type="number" id="bayarNominal" class="form-control form-control-sm mb-2">
+        <label class="form-label mb-1">Keterangan (opsional)</label>
+        <input type="text" id="bayarKet" class="form-control form-control-sm" placeholder="Tunai / Transfer">
+      </div>
+      <div class="modal-footer py-2">
+        <button id="btnSubmitBayar" class="btn btn-success btn-sm w-100" onclick="submitPembayaranSpp()">Simpan Pembayaran</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // =========================================================================
+  // KONFIGURASI BACKEND GOOGLE APPS SCRIPT
+  // Ganti URL di bawah dengan Web App URL (/exec) hasil Deploy Code.gs Anda
+  // =========================================================================
+  const API_URL = 'https://script.google.com/macros/s/AKfycbxsNazZjG2fyeRsdXmFf3eTBnNa6zZW9GtEiQwBAjppx0rF0fiSdl32JzD7Lo97eaPY/exec';
+
+  const isGasEnv = (typeof google !== 'undefined' && google.script && google.script.run);
+  let currentGuruId = '';
+  let daftarAnakWali = [];
+  let cacheSantri = [];
+  let html5QrCode = null;
+  let toastTimer = null;
+
+  // Helper: Panggil API (otomatis mendukung Vercel fetch & GAS google.script.run)
+  async function callApi(action, payload = {}) {
+    if (isGasEnv) {
+      return new Promise((resolve, reject) => {
+        const runner = google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(err => reject(new Error(err.message || String(err))));
+        switch (action) {
+          case 'getLogosData': runner.getLogosData(); break;
+          case 'loginUser': runner.loginUser(payload.role, payload.identifier, payload.credential); break;
+          case 'getDaftarSantri': runner.getDaftarSantri(); break;
+          case 'tambahSantri': runner.tambahSantri(payload.form); break;
+          case 'updateSantri': runner.updateSantri(payload.form); break;
+          case 'hapusSantri': runner.hapusSantri(payload.idSantri); break;
+          case 'catatAbsensiQR': runner.catatAbsensiQR(payload.idSantri, payload.statusKehadiran); break;
+          case 'getRekapAbsensiSantri': runner.getRekapAbsensiSantri(payload.bulanTahun, payload.kelas); break;
+          case 'getDataWali': runner.getDataWali(payload.idSantri); break;
+          case 'generateTagihanBulananOtomatis': runner.generateTagihanBulananOtomatis(payload.bulanTahun); break;
+          case 'getDaftarSpp': runner.getDaftarSpp(payload.bulanTahun); break;
+          case 'catatPembayaranSpp': runner.catatPembayaranSpp(payload.bulanTahun, payload.idSantri, payload.jumlahBayar, payload.keterangan); break;
+          case 'getDaftarGuru': runner.getDaftarGuru(); break;
+          case 'tambahGuru': runner.tambahGuru(payload.form); break;
+          case 'catatAbsensiGuru': runner.catatAbsensiGuru(payload.idGuru, payload.jenisAbsen); break;
+          case 'hitungRekapHonorGuru': runner.hitungRekapHonorGuru(payload.bulanTahun); break;
+          case 'simpanNilaiDanCetakDokumen': runner.simpanNilaiDanCetakDokumen(payload.formNilai); break;
+          default: reject(new Error('Action tidak dikenali: ' + action));
+        }
+      });
+    }
+
+    if (!API_URL || API_URL.includes('TEMPEL_URL_EXEC')) {
+      throw new Error('API_URL belum dikonfigurasi pada index.html.');
+    }
+
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, ...payload })
+    });
+    if (!res.ok) throw new Error('Gagal terhubung ke server (HTTP ' + res.status + ').');
+    return await res.json();
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function rupiah(n) {
+    return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+  }
+
+  function showToast(msg, type = 'success') {
+    const el = document.getElementById('toastAlert');
+    el.className = `alert alert-${type} shadow-sm small py-2 px-3 no-print position-sticky top-0`;
+    el.textContent = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('d-none'), 4000);
+  }
+
+  function setBusy(btnId, busy, text) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    if (busy) {
+      btn.dataset.orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = text || 'Memproses...';
+    } else {
+      btn.disabled = false;
+      if (btn.dataset.orig) btn.innerHTML = btn.dataset.orig;
+    }
+  }
+
+  function getCurrentMonth() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function getCurrentAcademicYear() {
+    const d = new Date();
+    const y = d.getFullYear();
+    return (d.getMonth() + 1 >= 7) ? `${y}/${y + 1}` : `${y - 1}/${y}`;
+  }
+
+  // Inisialisasi saat halaman dimuat
+  window.addEventListener('DOMContentLoaded', async () => {
+    const bulanNow = getCurrentMonth();
+    ['filterBulanHonor', 'filterBulanSpp', 'bulanTagihanGen', 'filterBulanAbsen'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = bulanNow;
+    });
+    document.getElementById('valTahunAjaran').value = getCurrentAcademicYear();
+
+    if (!isGasEnv && (!API_URL || API_URL.includes('TEMPEL_URL_EXEC'))) {
+      document.getElementById('apiWarning').classList.remove('d-none');
+      return;
+    }
+
+    try {
+      const logos = await callApi('getLogosData');
+      if (logos && logos.yayasan) {
+        document.getElementById('imgLogoYayasan').src = logos.yayasan;
+        document.getElementById('imgLogoYayasan').classList.remove('d-none');
+        document.getElementById('fallbackLogoKiri').classList.add('d-none');
+        document.getElementById('kartuLogoYayasan').src = logos.yayasan;
+        document.getElementById('kartuLogoYayasan').classList.remove('d-none');
+      }
+      if (logos && logos.tpq) {
+        document.getElementById('imgLogoTpq').src = logos.tpq;
+        document.getElementById('imgLogoTpq').classList.remove('d-none');
+        document.getElementById('fallbackLogoKanan').classList.add('d-none');
+        document.getElementById('kartuLogoTpq').src = logos.tpq;
+        document.getElementById('kartuLogoTpq').classList.remove('d-none');
+      }
+    } catch (err) {
+      console.warn('Logo gagal dimuat:', err);
+    }
+  });
+
+  // =========================================================================
+  // LOGIN & LOGOUT
+  // =========================================================================
+  function toggleLoginFields() {
+    const role = document.getElementById('roleSelect').value;
+    document.getElementById('waField').classList.toggle('d-none', role === 'guru');
+    document.getElementById('guruIdField').classList.toggle('d-none', role !== 'guru');
+    document.getElementById('pinField').classList.toggle('d-none', role === 'wali');
+    document.getElementById('pinLabel').textContent = role === 'admin' ? 'PIN Admin' : 'PIN Login Guru';
+  }
+
+  async function prosesLogin() {
+    const role = document.getElementById('roleSelect').value;
+    const identifier = role === 'guru'
+      ? document.getElementById('userIdInput').value.trim()
+      : document.getElementById('waInput').value.trim();
+    const credential = document.getElementById('passInput').value.trim();
+
+    if (!identifier) return showToast('Harap isi identitas login.', 'warning');
+    if (role !== 'wali' && !credential) return showToast('Harap masukkan PIN.', 'warning');
+
+    setBusy('btnLogin', true, 'Memeriksa...');
+    try {
+      const res = await callApi('loginUser', { role, identifier, credential });
+      if (res.status === 'error') {
+        showToast(res.message, 'danger');
+        return;
+      }
+
+      document.getElementById('loginSection').classList.add('d-none');
+      document.getElementById('userBar').classList.remove('d-none');
+
+      if (res.role === 'wali') {
+        daftarAnakWali = res.data;
+        document.getElementById('userBadge').textContent = 'Portal Wali Santri';
+        document.getElementById('waliDashboard').classList.remove('d-none');
+        if (daftarAnakWali.length > 1) {
+          document.getElementById('selectAnakWali').innerHTML = daftarAnakWali
+            .map((s, idx) => `<option value="${idx}">${esc(s.nama)} (${esc(s.kelas)})</option>`)
+            .join('');
+          document.getElementById('multiSantriBox').classList.remove('d-none');
+        }
+        tampilkanDetailSantriWali(0);
+      } else if (res.role === 'admin') {
+        document.getElementById('userBadge').textContent = 'Administrator TPQ';
+        document.getElementById('adminDashboard').classList.remove('d-none');
+        muatDaftarSantriAdmin();
+      } else if (res.role === 'guru') {
+        currentGuruId = res.id;
+        document.getElementById('userBadge').textContent = `Ustadz/ah ${res.nama}`;
+        document.getElementById('guruWelcome').textContent = `Ahlan wa Sahlan, Ustadz/ah ${res.nama} (${res.id})`;
+        document.getElementById('guruDashboard').classList.remove('d-none');
+        mulaiScanner();
+        muatDropdownSantri();
+      }
+    } catch (err) {
+      showToast(err.message, 'danger');
+    } finally {
+      setBusy('btnLogin', false);
+    }
+  }
+
+  function logout() {
+    if (html5QrCode) {
+      html5QrCode.stop().catch(() => {});
+    }
+    location.reload();
+  }
+
+  // =========================================================================
+  // WALI SANTRI
+  // =========================================================================
+  function gantiAnakWali() {
+    tampilkanDetailSantriWali(document.getElementById('selectAnakWali').value);
+  }
+
+  async function tampilkanDetailSantriWali(index) {
+    const santri = daftarAnakWali[index];
+    document.getElementById('waliNamaSantri').textContent = santri.nama;
+    document.getElementById('waliKelasSantri').textContent = 'Kelas: ' + santri.kelas;
+    document.getElementById('waliIdSantri').textContent = 'ID: ' + santri.id;
+    document.getElementById('listAbsenWali').innerHTML = '<li class="list-group-item text-muted">Memuat...</li>';
+    document.getElementById('tabelSppWali').innerHTML = '<tr><td colspan="4" class="text-center text-muted">Memuat...</td></tr>';
+
+    try {
+      const detail = await callApi('getDataWali', { idSantri: santri.id });
+      document.getElementById('sppBulanIni').textContent = rupiah(detail.tagihanBulanIni);
+      document.getElementById('totalTunggakan').textContent = rupiah(detail.totalTunggakan);
+
+      const listEl = document.getElementById('listAbsenWali');
+      if (!detail.absensi || detail.absensi.length === 0) {
+        listEl.innerHTML = '<li class="list-group-item text-muted">Belum ada catatan absensi.</li>';
+      } else {
+        listEl.innerHTML = detail.absensi.map(a => {
+          const color = a.status === 'Hadir' ? 'success' : (a.status === 'Alpa' ? 'danger' : 'warning text-dark');
+          return `<li class="list-group-item d-flex justify-content-between align-items-center px-0">
+            <span>${esc(a.tanggal)}</span>
+            <span class="badge bg-${color}">${esc(a.status)}</span>
+          </li>`;
+        }).join('');
+      }
+
+      const sppEl = document.getElementById('tabelSppWali');
+      if (!detail.riwayatSpp || detail.riwayatSpp.length === 0) {
+        sppEl.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Belum ada tagihan SPP.</td></tr>';
+      } else {
+        sppEl.innerHTML = detail.riwayatSpp.map(r => `
+          <tr>
+            <td>${esc(r.bulan)}</td>
+            <td>${rupiah(r.tarif)}</td>
+            <td>${rupiah(r.sisa)}</td>
+            <td><span class="badge bg-${r.status === 'Lunas' ? 'success' : 'danger'} badge-status">${esc(r.status)}</span></td>
+          </tr>
+        `).join('');
+      }
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  }
+
+  // =========================================================================
+  // ADMIN: SANTRI CRUD & KARTU QR
+  // =========================================================================
+  async function muatDaftarSantriAdmin() {
+    try {
+      const res = await callApi('getDaftarSantri');
+      cacheSantri = res.data || [];
+      renderTabelSantri();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  }
+
+  function renderTabelSantri() {
+    const q = (document.getElementById('cariSantri').value || '').toLowerCase();
+    const filtered = cacheSantri.filter(s =>
+      s.nama.toLowerCase().includes(q) || s.kelas.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)
+    );
+    const tbody = document.getElementById('tabelSantriAdmin');
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Tidak ada data santri.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = filtered.map(s => `
+      <tr>
+        <td><strong>${esc(s.nama)}</strong><br><small class="text-muted">${esc(s.id)}</small></td>
+        <td>${esc(s.kelas)}</td>
+        <td><span class="badge bg-${s.status === 'Aktif' ? 'success' : 'secondary'} badge-status">${esc(s.status)}</span></td>
+        <td class="text-center text-nowrap">
+          <button class="btn btn-sm btn-outline-success py-0 px-1" title="Kartu QR" onclick="bukaKartuModal('${esc(s.id)}')"><i class="bi bi-qr-code"></i></button>
+          <button class="btn btn-sm btn-outline-primary py-0 px-1" title="Edit" onclick="editSantri('${esc(s.id)}')"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-outline-danger py-0 px-1" title="Hapus" onclick="konfirmasiHapusSantri('${esc(s.id)}', '${esc(s.nama)}')"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function bukaKartuModal(idSantri) {
+    const s = cacheSantri.find(x => x.id === idSantri);
+    if (!s) return;
+    tampilkanKartuModal(s.id, s.nama, s.kelas, s.qrUrl);
+  }
+
+  function tampilkanKartuModal(id, nama, kelas, qrUrl) {
+    document.getElementById('imgQrModal').src = qrUrl;
+    document.getElementById('kartuNamaModal').textContent = nama;
+    document.getElementById('kartuKelasModal').textContent = kelas;
+    document.getElementById('kartuIdModal').textContent = id;
+    new bootstrap.Modal(document.getElementById('modalKartuQr')).show();
+  }
+
+  function editSantri(idSantri) {
+    const s = cacheSantri.find(x => x.id === idSantri);
+    if (!s) return;
+    document.getElementById('editSantriId').value = s.id;
+    document.getElementById('inNama').value = s.nama;
+    document.getElementById('inKelas').value = s.kelas;
+    document.getElementById('inStatus').value = s.status;
+    document.getElementById('inWa').value = s.waOrtu;
+    document.getElementById('inSpp').value = s.tarifSpp;
+    document.getElementById('formSantriTitle').textContent = `Edit Santri (${s.id})`;
+    document.getElementById('btnSimpanSantri').textContent = 'Simpan Perubahan';
+    document.getElementById('btnBatalEditSantri').classList.remove('d-none');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetFormSantri() {
+    document.getElementById('editSantriId').value = '';
+    document.getElementById('inNama').value = '';
+    document.getElementById('inWa').value = '';
+    document.getElementById('inSpp').value = '';
+    document.getElementById('inStatus').value = 'Aktif';
+    document.getElementById('formSantriTitle').textContent = 'Tambah Santri Baru';
+    document.getElementById('btnSimpanSantri').textContent = 'Simpan & Buat Kartu QR';
+    document.getElementById('btnBatalEditSantri').classList.add('d-none');
+  }
+
+  async function simpanSantri() {
+    const editId = document.getElementById('editSantriId').value;
+    const form = {
+      id: editId,
+      nama: document.getElementById('inNama').value.trim(),
+      kelas: document.getElementById('inKelas').value,
+      status: document.getElementById('inStatus').value,
+      waOrtu: document.getElementById('inWa').value.trim(),
+      tarifSpp: document.getElementById('inSpp').value
+    };
+    if (!form.nama || !form.waOrtu || !form.tarifSpp) {
+      return showToast('Lengkapi Nama, No. WA Wali, dan Tarif SPP.', 'warning');
+    }
+
+    setBusy('btnSimpanSantri', true, 'Menyimpan...');
+    try {
+      const action = editId ? 'updateSantri' : 'tambahSantri';
+      const res = await callApi(action, { form });
+      if (res.status === 'error') return showToast(res.message, 'danger');
+      showToast(res.message || 'Data tersimpan.');
+      if (!editId) tampilkanKartuModal(res.id, res.nama, res.kelas, res.qrUrl);
+      resetFormSantri();
+      muatDaftarSantriAdmin();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    } finally {
+      setBusy('btnSimpanSantri', false);
+    }
+  }
+
+  async function konfirmasiHapusSantri(id, nama) {
+    if (!confirm(`Hapus data santri "${nama}" (${id})?`)) return;
+    try {
+      const res = await callApi('hapusSantri', { idSantri: id });
+      showToast(res.message, res.status === 'success' ? 'success' : 'danger');
+      muatDaftarSantriAdmin();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  }
+
+  // =========================================================================
+  // ADMIN: SPP
+  // =========================================================================
+  async function terbitkanTagihanSpp() {
+    const bulanTahun = document.getElementById('bulanTagihanGen').value;
+    if (!confirm(`Terbitkan tagihan SPP bulan ${bulanTahun} untuk seluruh santri aktif?`)) return;
+    setBusy('btnGenSpp', true, 'Proses...');
+    try {
+      const res = await callApi('generateTagihanBulananOtomatis', { bulanTahun });
+      showToast(res.message, res.status === 'success' ? 'success' : 'danger');
+      document.getElementById('filterBulanSpp').value = bulanTahun;
+      muatDaftarSppAdmin();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    } finally {
+      setBusy('btnGenSpp', false);
+    }
+  }
+
+  async function muatDaftarSppAdmin() {
+    const bulanTahun = document.getElementById('filterBulanSpp').value;
+    const tbody = document.getElementById('tabelSppAdmin');
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center">Memuat...</td></tr>';
+    try {
+      const res = await callApi('getDaftarSpp', { bulanTahun });
+      const data = res.data || [];
+      if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Belum ada tagihan pada bulan ini.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(r => `
+        <tr>
+          <td><strong>${esc(r.nama)}</strong><br><small class="text-muted">${esc(r.kelas)} • ${rupiah(r.tarif)}</small></td>
+          <td class="text-nowrap">${rupiah(r.sisa)}</td>
+          <td><span class="badge bg-${r.status === 'Lunas' ? 'success' : 'danger'} badge-status">${esc(r.status)}</span></td>
+          <td class="text-center">
+            ${r.status === 'Lunas'
+              ? '<i class="bi bi-check-circle-fill text-success"></i>'
+              : `<button class="btn btn-sm btn-outline-success py-0 px-2" onclick="bukaModalBayar('${esc(r.bulan)}','${esc(r.idSantri)}','${esc(r.nama)}',${r.sisa})">Bayar</button>`}
+          </td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  }
+
+  function bukaModalBayar(bulan, idSantri, nama, sisa) {
+    document.getElementById('bayarBulan').value = bulan;
+    document.getElementById('bayarIdSantri').value = idSantri;
+    document.getElementById('bayarInfo').textContent = `${nama} • ${bulan} (Sisa: ${rupiah(sisa)})`;
+    document.getElementById('bayarNominal').value = sisa;
+    document.getElementById('bayarKet').value = '';
+    new bootstrap.Modal(document.getElementById('modalBayarSpp')).show();
+  }
+
+  async function submitPembayaranSpp() {
+    const payload = {
+      bulanTahun: document.getElementById('bayarBulan').value,
+      idSantri: document.getElementById('bayarIdSantri').value,
+      jumlahBayar: document.getElementById('bayarNominal').value,
+      keterangan: document.getElementById('bayarKet').value.trim()
+    };
+    setBusy('btnSubmitBayar', true, 'Menyimpan...');
+    try {
+      const res = await callApi('catatPembayaranSpp', payload);
+      showToast(res.message, res.status === 'success' ? 'success' : 'danger');
+      bootstrap.Modal.getInstance(document.getElementById('modalBayarSpp')).hide();
+      muatDaftarSppAdmin();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    } finally {
+      setBusy('btnSubmitBayar', false);
+    }
+  }
+
+  // =========================================================================
+  // ADMIN: GURU, HONOR & REKAP ABSEN
+  // =========================================================================
+  async function muatDaftarGuruAdmin() {
+    try { await callApi('getDaftarGuru'); } catch (_) {}
+  }
+
+  async function simpanGuru() {
+    const form = {
+      id: document.getElementById('inGuruId').value.trim(),
+      nama: document.getElementById('inGuruNama').value.trim(),
+      pin: document.getElementById('inGuruPin').value.trim(),
+      tarif: document.getElementById('inGuruTarif').value,
+      jabatan: document.getElementById('inGuruJabatan').value.trim()
+    };
+    if (!form.id || !form.nama || !form.pin) return showToast('Lengkapi ID, Nama, dan PIN Guru.', 'warning');
+
+    setBusy('btnTambahGuru', true, 'Menyimpan...');
+    try {
+      const res = await callApi('tambahGuru', { form });
+      showToast(res.message, res.status === 'success' ? 'success' : 'danger');
+      if (res.status === 'success') {
+        ['inGuruId', 'inGuruNama', 'inGuruPin', 'inGuruTarif', 'inGuruJabatan'].forEach(id => document.getElementById(id).value = '');
+        muatRekapHonor();
+      }
+    } catch (err) {
+      showToast(err.message, 'danger');
+    } finally {
+      setBusy('btnTambahGuru', false);
+    }
+  }
+
+  async function muatRekapHonor() {
+    const bulanTahun = document.getElementById('filterBulanHonor').value;
+    const tbody = document.getElementById('tabelHonorGuru');
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center">Menghitung...</td></tr>';
+    try {
+      const res = await callApi('hitungRekapHonorGuru', { bulanTahun });
+      const data = res.data || [];
+      if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Belum ada data guru.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(g => `
+        <tr>
+          <td><strong>${esc(g.nama)}</strong><br><small class="text-muted">${esc(g.jabatan)}</small></td>
+          <td>${g.hadir}x</td>
+          <td>${rupiah(g.tarif)}</td>
+          <td class="fw-bold text-success">${rupiah(g.totalHonor)}</td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  }
+
+  async function muatRekapAbsenAdmin() {
+    const bulanTahun = document.getElementById('filterBulanAbsen').value;
+    const kelas = document.getElementById('filterKelasAbsen').value;
+    const tbody = document.getElementById('tabelRekapAbsen');
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center">Memuat...</td></tr>';
+    try {
+      const res = await callApi('getRekapAbsensiSantri', { bulanTahun, kelas });
+      const data = res.data || [];
+      if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Belum ada data absensi.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(a => `
+        <tr>
+          <td><strong>${esc(a.nama)}</strong><br><small class="text-muted">${esc(a.kelas)}</small></td>
+          <td class="text-center text-success fw-bold">${a.hadir}</td>
+          <td class="text-center text-warning fw-bold">${a.izin}</td>
+          <td class="text-center text-info fw-bold">${a.sakit}</td>
+          <td class="text-center text-danger fw-bold">${a.alpa}</td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  }
+
+  // =========================================================================
+  // GURU: ABSENSI, SCAN QR, MANUAL, & RAPOR PDF
+  // =========================================================================
+  async function absenGuru(jenis) {
+    const btnId = jenis === 'Masuk' ? 'btnAbsenMasuk' : 'btnAbsenPulang';
+    setBusy(btnId, true, 'Mencatat...');
+    try {
+      const res = await callApi('catatAbsensiGuru', { idGuru: currentGuruId, jenisAbsen: jenis });
+      showToast(res.message, res.status === 'success' ? 'success' : 'warning');
+    } catch (err) {
+      showToast(err.message, 'danger');
+    } finally {
+      setBusy(btnId, false);
+    }
+  }
+
+  function mulaiScanner() {
+    html5QrCode = new Html5Qrcode("reader");
+    html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 220, height: 220 } },
+      async (decodedText) => {
+        html5QrCode.pause();
+        const box = document.getElementById('scanResult');
+        try {
+          const res = await callApi('catatAbsensiQR', { idSantri: decodedText, statusKehadiran: 'Hadir' });
+          box.className = `alert alert-${res.status === 'success' ? 'info' : 'danger'} mt-2 mb-0 small`;
+          box.textContent = res.message;
+        } catch (err) {
+          box.className = 'alert alert-danger mt-2 mb-0 small';
+          box.textContent = err.message;
+        } finally {
+          setTimeout(() => {
+            box.classList.add('d-none');
+            if (html5QrCode) html5QrCode.resume();
+          }, 2200);
+        }
+      }
+    ).catch(() => {
+      document.getElementById('reader').innerHTML =
+        `<div class="alert alert-warning small mb-0">Kamera tidak aktif. Gunakan form Absensi Manual di bawah atau izinkan akses kamera browser.</div>`;
+    });
+  }
+
+  async function muatDropdownSantri() {
+    try {
+      const res = await callApi('getDaftarSantri');
+      cacheSantri = (res.data || []).filter(s => s.status === 'Aktif');
+      const options = '<option value="">-- Pilih Santri --</option>' +
+        cacheSantri.map(s => `<option value="${esc(s.id)}">${esc(s.nama)} (${esc(s.kelas)})</option>`).join('');
+      document.getElementById('manualSantriSelect').innerHTML = options;
+      document.getElementById('valSantriSelect').innerHTML = options;
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  }
+
+  async function simpanAbsenManual() {
+    const idSantri = document.getElementById('manualSantriSelect').value;
+    const statusKehadiran = document.getElementById('manualStatusSelect').value;
+    if (!idSantri) return showToast('Pilih nama santri terlebih dahulu.', 'warning');
+
+    setBusy('btnAbsenManual', true, '...');
+    try {
+      const res = await callApi('catatAbsensiQR', { idSantri, statusKehadiran });
+      showToast(res.message, res.status === 'success' ? 'success' : 'danger');
+    } catch (err) {
+      showToast(err.message, 'danger');
+    } finally {
+      setBusy('btnAbsenManual', false);
+    }
+  }
+
+  function isiOtomatisSantriRapor() {
+    const id = document.getElementById('valSantriSelect').value;
+    const s = cacheSantri.find(x => x.id === id);
+    document.getElementById('valIdSantri').value = s ? s.id : '';
+    document.getElementById('valNamaSantri').value = s ? s.nama : '';
+    document.getElementById('valKelas').value = s ? s.kelas : '';
+  }
+
+  async function prosesCetakRapor() {
+    const formNilai = {
+      idSantri: document.getElementById('valIdSantri').value.trim(),
+      namaSantri: document.getElementById('valNamaSantri').value.trim(),
+      kelas: document.getElementById('valKelas').value.trim(),
+      semester: document.getElementById('valSemester').value,
+      tahunAjaran: document.getElementById('valTahunAjaran').value.trim() || getCurrentAcademicYear(),
+      fashohah: document.getElementById('nFashohah').value,
+      tajwid: document.getElementById('nTajwid').value,
+      kelancaran: document.getElementById('nKelancaran').value,
+      hafalan: document.getElementById('nHafalan').value,
+      adab: document.getElementById('nAdab').value,
+      statusLulus: document.getElementById('valStatusLulus').value,
+      catatan: document.getElementById('valCatatan').value.trim()
+    };
+
+    if (!formNilai.idSantri) return showToast('Pilih santri terlebih dahulu.', 'warning');
+    for (const key of ['fashohah', 'tajwid', 'kelancaran', 'hafalan', 'adab']) {
+      const num = Number(formNilai[key]);
+      if (formNilai[key] === '' || isNaN(num) || num < 0 || num > 100) {
+        return showToast(`Nilai ${key} wajib diisi angka 0 - 100.`, 'warning');
+      }
+    }
+
+    const box = document.getElementById('hasilDokumenPdf');
+    setBusy('btnCetakRapor', true, 'Memproses PDF...');
+    box.className = 'mt-3 alert alert-info small mb-0';
+    box.textContent = 'Sedang membuat Rapor & Sertifikat PDF di Google Drive...';
+
+    try {
+      const res = await callApi('simpanNilaiDanCetakDokumen', { formNilai });
+      if (res.status === 'error') {
+        box.className = 'mt-3 alert alert-danger small mb-0';
+        box.textContent = res.message;
+        return;
+      }
+      box.className = 'mt-3 alert alert-success small mb-0';
+      let html = `<strong>Berhasil!</strong> Rata-rata: <b>${esc(res.rataRata)}</b> (${esc(res.predikat)})<br>
+        <a href="${esc(res.urlRapor)}" target="_blank" class="btn btn-sm btn-primary mt-2">Unduh Rapor PDF</a>`;
+      if (res.urlSertifikat) {
+        html += ` <a href="${esc(res.urlSertifikat)}" target="_blank" class="btn btn-sm btn-warning mt-2">Unduh Sertifikat PDF</a>`;
+      }
+      box.innerHTML = html;
+    } catch (err) {
+      box.className = 'mt-3 alert alert-danger small mb-0';
+      box.textContent = err.message;
+    } finally {
+      setBusy('btnCetakRapor', false);
+    }
+  }
+</script>
+</body>
+</html>
